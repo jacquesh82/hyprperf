@@ -10,6 +10,7 @@ use hyprdesk_perfmon::conseil::{self, Reponse};
 use hyprdesk_perfmon::coupables::{self, Groupe};
 use hyprdesk_perfmon::format;
 use hyprdesk_perfmon::historique::Anneau;
+use hyprdesk_perfmon::natif;
 use hyprdesk_perfmon::processus::{self, Proc, Signal};
 use hyprdesk_perfmon::psi::Ressource;
 use hyprdesk_perfmon::regles::Config;
@@ -335,9 +336,11 @@ pub enum Message {
     /// plus attendue, puis sur celle choisie ; `None` le ferme.
     OuvrirCoupables,
     Coupables(Option<Ressource>),
+    /// Donner ses groupes à la session, sans systemd.
+    ActiverGroupes,
     /// Pointeur sur le panneau : le classement se fige.
     SurvolCoupables(bool),
-    /// Terminer une application : son unité par systemd si elle est à la
+    /// Terminer une application : son groupe d'un bloc s'il est à la
     /// personne, sinon SIGTERM à ses processus.
     TerminerGroupe {
         unite: String,
@@ -516,11 +519,12 @@ impl App {
                     let releve = e.systeme.relever(onglet == Onglet::Performances);
                     let procs = (onglet == Onglet::Processus || coupables)
                         .then(|| processus::sample(&mut e.processus, gpu_par_processus));
-                    let groupes = coupables
+                    let groupes = (coupables && cgroup::groupes_disponibles())
                         .then(|| procs.as_deref().map(|p| coupables::groupes(p, &garder)))
                         .flatten();
-                    let noeuds = matches!(onglet, Onglet::Groupes | Onglet::Regles)
-                        .then(|| cgroup::arbre(&mut e.cgroups, &racine));
+                    let noeuds = (matches!(onglet, Onglet::Groupes | Onglet::Regles)
+                        && cgroup::groupes_disponibles())
+                    .then(|| cgroup::arbre(&mut e.cgroups, &racine));
                     let fenetres = (onglet == Onglet::Processus).then(applications::fenetres);
                     let jour = lire_jour.then(Jour::lire);
                     Lot {
@@ -698,6 +702,7 @@ impl App {
                 }
             }
             Message::Geler(u, g) => return geste(move || cgroup::geler(&u, g)),
+            Message::ActiverGroupes => return geste(|| natif::activer(true)),
             Message::Arreter(u) => return geste(move || cgroup::arreter(&u)),
             Message::NomGroupe(n) => self.nom_groupe = n,
             Message::Prereglage(p) => self.prereglage = p,
@@ -1008,7 +1013,7 @@ fn changements(e: &Edition, n: &Noeud) -> Result<Vec<Propriete>, String> {
     Ok(out)
 }
 
-/// Un geste systemd hors du fil de l'interface.
+/// Un geste sur un groupe, hors du fil de l'interface.
 fn geste(f: impl FnOnce() -> Result<(), String> + Send + 'static) -> Task<Message> {
     Task::perform(
         async move {
