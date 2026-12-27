@@ -5,6 +5,7 @@
 resolver = "3"
 members = [
     "crates/hyprdesk-perfmon",
+    "crates/hyprdesk-compositeur",
     "crates/hyprdesk-theme-client",
 ]
 default-members = ["crates/hyprdesk-perfmon"]
