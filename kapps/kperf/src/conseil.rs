@@ -479,8 +479,9 @@ pub fn demander(consignes: &str, message: &str) -> Result<String, String> {
             _ => {}
         }
     }
-    let lyra = executable("hyprpanel-chat")
-        .ok_or_else(|| "LYRA absente (hyprpanel-chat) et hyprdesk sans ai-ask".to_string())?;
+    let lyra = executable("hyprpanel-chat").ok_or_else(|| {
+        "LYRA absente (KChat, hyprpanel-chat) et hyprdesk sans ai-ask".to_string()
+    })?;
     let mut cmd = Command::new(lyra);
     cmd.args(["cli", "--no-fs", "--no-color"]);
     match lancer(cmd, &format!("{consignes}\n\n{message}"))? {

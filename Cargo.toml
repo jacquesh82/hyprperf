@@ -4,11 +4,11 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/hyprdesk-perfmon",
+    "kapps/kperf",
     "crates/hyprdesk-compositeur",
     "crates/kthemes",
 ]
-default-members = ["crates/hyprdesk-perfmon"]
+default-members = ["kapps/kperf"]
 
 # Correctifs d'iced repris de hyprdesk (vendor/*/HYPRDESK.md).
 [patch.crates-io]
